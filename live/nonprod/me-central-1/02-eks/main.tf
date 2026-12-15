@@ -1,0 +1,108 @@
+# ---------------------------------------------------------------- Jenkins deployer role
+# Jenkins agents assume this role to push images to ECR and run helm upgrade.
+data "aws_iam_policy_document" "jenkins_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = var.jenkins_agent_role_arns
+    }
+  }
+}
+
+data "aws_iam_policy_document" "jenkins" {
+  statement {
+    sid       = "EcrLogin"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid = "EcrPushPull"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:CompleteLayerUpload",
+      "ecr:DescribeImages",
+      "ecr:DescribeRepositories",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:InitiateLayerUpload",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
+    ]
+    resources = ["arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/${var.company}/*"]
+  }
+
+  statement {
+    sid       = "DescribeCluster"
+    actions   = ["eks:DescribeCluster"]
+    resources = [module.eks.cluster_arn]
+  }
+}
+
+resource "aws_iam_role" "jenkins" {
+  count = length(var.jenkins_agent_role_arns) > 0 ? 1 : 0
+
+  name                 = "${local.name}-role-jenkins-deployer"
+  assume_role_policy   = data.aws_iam_policy_document.jenkins_assume.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy" "jenkins" {
+  count = length(var.jenkins_agent_role_arns) > 0 ? 1 : 0
+
+  name   = "ecr-push-and-eks-deploy"
+  role   = aws_iam_role.jenkins[0].id
+  policy = data.aws_iam_policy_document.jenkins.json
+}
+
+# ---------------------------------------------------------------- cluster access
+locals {
+  eks_policy = "arn:aws:eks::aws:cluster-access-policy"
+
+  admin_entries = {
+    for i, arn in var.platform_admin_role_arns : "platform-admin-${i}" => {
+      principal_arn     = arn
+      policy_arn        = "${local.eks_policy}/AmazonEKSClusterAdminPolicy"
+      access_scope_type = "cluster"
+      namespaces        = []
+    }
+  }
+
+  developer_entries = {
+    for i, arn in var.developer_role_arns : "developer-${i}" => {
+      principal_arn     = arn
+      policy_arn        = "${local.eks_policy}/AmazonEKSViewPolicy"
+      access_scope_type = "namespace"
+      namespaces        = var.app_namespaces
+    }
+  }
+
+  # Jenkins may deploy only into the application namespaces.
+  jenkins_entries = length(var.jenkins_agent_role_arns) > 0 ? {
+    jenkins-deployer = {
+      principal_arn     = aws_iam_role.jenkins[0].arn
+      policy_arn        = "${local.eks_policy}/AmazonEKSEditPolicy"
+      access_scope_type = "namespace"
+      namespaces        = var.app_namespaces
+    }
+  } : {}
+}
+
+# ---------------------------------------------------------------- EKS
+module "eks" {
+  source = "../../../../modules/eks"
+
+  name                   = local.name
+  kubernetes_version     = var.kubernetes_version
+  vpc_id                 = local.network.vpc_id
+  subnet_ids             = local.network.private_subnet_ids
+  endpoint_public_access = var.endpoint_public_access
+  public_access_cidrs    = var.public_access_cidrs
+  api_allowed_cidrs      = var.api_allowed_cidrs
+  node_groups            = var.node_groups
+  addon_versions         = var.addon_versions
+  access_entries         = merge(local.admin_entries, local.developer_entries, local.jenkins_entries)
+  log_retention_days     = 30
+  tags                   = local.tags
+}

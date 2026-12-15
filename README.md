@@ -1,0 +1,132 @@
+# NextGen-Terraform
+
+Infrastructure as code for the NextGen (tetsh) platform on AWS: one Amazon EKS cluster
+that hosts the **Dev, QA and UAT** environments (phase 1), plus the network, container
+registry, databases, shared storage and platform add-ons it needs.
+
+Pre-prod and prod (Italy and UAE) are phase 2. They will reuse the same modules from
+new folders under `live/preprod/` and `live/prod/`.
+
+## What gets built
+
+| Stack | Creates |
+| --- | --- |
+| `bootstrap` | S3 bucket for Terraform state (versioned, encrypted, TLS-only, S3-native locking) |
+| `live/global/me-central-1/ecr` | 25 ECR repositories, one per application module, shared by all environments |
+| `live/nonprod/me-central-1/01-network` | VPC, 3 public / 3 private / 3 database subnets, NAT gateway, flow logs, VPC endpoints |
+| `live/nonprod/me-central-1/02-eks` | EKS cluster (private API, KMS-encrypted secrets), Linux managed node group (10 to 24 x m6i.2xlarge), core add-ons, access entries, Jenkins deployer role |
+| `live/nonprod/me-central-1/03-platform` | AWS Load Balancer Controller, Cluster Autoscaler, External Secrets Operator, metrics-server, ACM certificate |
+| `live/nonprod/me-central-1/04-data` | RDS per environment (dev, qa, uat), EFS with one access point per namespace for fileservice |
+
+The 12 application namespaces (`dev`, `qa-eu`, `qa-uae`, `qa-ksa`, `qa-leb`, `qa-egy`,
+`uat-eu`, `uat-uae`, `uat-ksa`, `uat-leb`, `uat-egy`, `uat-italy`) are created by the Helm
+step that comes next, not by Terraform.
+
+## Naming convention
+
+Every resource is named `<company>-<environment>-<region_code>-<component>[-<qualifier>]`.
+
+| Part | Values |
+| --- | --- |
+| company | `nextgen` |
+| environment | `nonprod`, `preprod`, `prod`, `global` |
+| region_code | `mec1` = me-central-1 (UAE), `eus1` = eu-south-1 (Milan), `euc1` = eu-central-1 |
+| component | `vpc`, `snet-private-1a`, `nat-1`, `eks`, `ng-general`, `rds-qa`, `efs`, `role-...`, `irsa-...`, `kms-...` |
+
+Examples:
+
+| Resource | Name |
+| --- | --- |
+| VPC | `nextgen-nonprod-mec1-vpc` |
+| Private subnet in AZ a | `nextgen-nonprod-mec1-snet-private-1a` |
+| EKS cluster | `nextgen-nonprod-mec1-eks` |
+| Node group | `nextgen-nonprod-mec1-ng-general` |
+| Node IAM role | `nextgen-nonprod-mec1-role-eks-node` |
+| IRSA role for External Secrets | `nextgen-nonprod-mec1-irsa-external-secrets` |
+| QA database | `nextgen-nonprod-mec1-rds-qa` |
+| Jenkins deploy role | `nextgen-nonprod-mec1-role-jenkins-deployer` |
+| ECR repository | `nextgen/com.tetsh.payer` |
+| State bucket | `nextgen-tfstate-<account-id>-mec1` |
+| Secrets Manager path | `nextgen/nonprod/<bu-namespace>/<module>` |
+
+Every resource also carries these tags: `Company=NextGen`, `Environment`, `Project=tetsh-platform`,
+`Owner`, `ManagedBy=terraform`, `Repository=NextGen-Terraform`.
+
+## Layout
+
+```
+bootstrap/                      state bucket (local state, run once)
+modules/                        reusable building blocks, no provider config
+  vpc/  eks/  irsa-role/  ecr/  rds/  efs/  acm/  platform-addons/
+live/
+  global/me-central-1/ecr/      shared ECR
+  nonprod/me-central-1/
+    backend.hcl                 state bucket settings for this env
+    01-network/  02-eks/  03-platform/  04-data/
+Jenkinsfile                     fmt, validate, tflint, plan, approval, apply
+Makefile                        same steps for a laptop
+```
+
+Each stack has its own state file, so a mistake in one stack cannot damage another.
+Later stacks read earlier ones through `terraform_remote_state`.
+
+## Before the first apply
+
+Fill in these values. Every one is marked in the `terraform.tfvars` files.
+
+1. **AWS account ID** in `live/*/me-central-1/backend.hcl` and in `state_bucket` in each tfvars (placeholder `123456789012`).
+2. **VPC CIDR** `10.20.0.0/16` in `01-network`: confirm it does not overlap other VPCs, the VPN or on-premises ranges.
+3. **Access** in `02-eks`:
+   - `platform_admin_role_arns`: at least one role. Terraform refuses to plan without it, because the cluster creator gets no automatic admin.
+   - `jenkins_agent_role_arns`: the IAM role of the Jenkins agents.
+   - `api_allowed_cidrs`: the VPN and Jenkins CIDRs that reach the private API endpoint.
+4. **EKS version** `1.35`: confirm with `aws eks describe-cluster-versions --region me-central-1`, and keep `cluster_autoscaler_image_tag` in `03-platform` on the same minor version.
+5. **Database engine** in `04-data`: PostgreSQL 17 is an assumption. Set the engine the application uses today.
+6. **Certificate** in `03-platform`: `*.tt.cloud`. Set `route53_zone_id` if the zone is in Route 53. If it isn't, add the validation records from the `certificate_validation_records` output to DNS.
+7. **Instance types**: m6i.2xlarge nodes and db.t4g / db.m7g databases. Confirm they are offered in me-central-1 for your account.
+
+## Apply order
+
+Requirements: Terraform >= 1.10, AWS CLI v2, credentials for the nonprod account.
+
+```bash
+cd bootstrap
+terraform init
+terraform apply
+```
+
+```bash
+make plan  STACK=live/global/me-central-1/ecr
+make apply STACK=live/global/me-central-1/ecr
+```
+
+Then run the same `make plan` / `make apply` for each stack in order:
+
+1. `live/nonprod/me-central-1/01-network`
+2. `live/nonprod/me-central-1/02-eks`
+3. `live/nonprod/me-central-1/03-platform` (run from a machine that can reach the private API endpoint, for example the VPN or Jenkins)
+4. `live/nonprod/me-central-1/04-data`
+
+After `02-eks`, connect kubectl with:
+
+```bash
+aws eks update-kubeconfig --name nextgen-nonprod-mec1-eks --region me-central-1
+```
+
+Commit the `.terraform.lock.hcl` file that `terraform init` creates in each stack, after
+adding hashes for every platform your team uses:
+
+```bash
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
+```
+
+## Design decisions
+
+- **Linux nodes only.** All 25 modules are .NET 8, Java, Python or a front end, and all run in Linux containers.
+- **Private API endpoint.** The Kubernetes API is reachable only from inside the VPC and the CIDRs in `api_allowed_cidrs`.
+- **No static AWS keys.** Pods use IRSA roles; Jenkins assumes a role that can push to `nextgen/*` repositories and deploy only into the 12 application namespaces.
+- **Prefix delegation.** The VPC CNI hands out IP prefixes, so 110 pods fit per node; private subnets are /19 to leave room.
+- **Cluster Autoscaler owns node count.** Terraform ignores `desired_size` after the first apply.
+- **Single NAT gateway** in nonprod to save cost; set `single_nat_gateway = false` for pre-prod and prod.
+- **Databases outside the cluster.** RDS generates the master password and keeps it in Secrets Manager; nothing secret is in this repository.
+- **Immutable image tags.** A release tag such as `1370.1` can never be overwritten, so the same image moves from dev to QA to UAT.

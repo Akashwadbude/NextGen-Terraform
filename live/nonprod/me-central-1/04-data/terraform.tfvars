@@ -1,0 +1,26 @@
+environment  = "nonprod"
+region       = "me-central-1"
+region_code  = "mec1"
+state_bucket = "nextgen-tfstate-123456789012-mec1"
+
+# ASSUMPTION: PostgreSQL. Replace with the engine the application uses today,
+# e.g. db_engine = "sqlserver-se", db_engine_version = "16.00", db_port = 1433,
+# db_license_model = "license-included".
+db_engine         = "postgres"
+db_engine_version = "17"
+db_port           = 5432
+
+databases = {
+  dev = {
+    instance_class        = "db.t4g.medium"
+    backup_retention_days = 3
+  }
+  qa = {
+    instance_class = "db.t4g.large"
+  }
+  uat = {
+    instance_class           = "db.m7g.large"
+    allocated_storage_gb     = 100
+    max_allocated_storage_gb = 500
+  }
+}

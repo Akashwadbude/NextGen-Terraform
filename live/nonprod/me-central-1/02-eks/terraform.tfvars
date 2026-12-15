@@ -1,0 +1,38 @@
+environment  = "nonprod"
+region       = "me-central-1"
+region_code  = "mec1"
+state_bucket = "nextgen-tfstate-123456789012-mec1" # same as ../backend.hcl
+
+# Confirm the newest version in standard support before the first apply:
+#   aws eks describe-cluster-versions --region me-central-1
+kubernetes_version = "1.35"
+
+# API endpoint stays private. Add the VPN and Jenkins agent CIDRs here.
+endpoint_public_access = false
+api_allowed_cidrs      = [] # e.g. ["10.0.0.0/16"]
+
+# Phase 1 sizing: 12 namespaces x 25 modules = 300 pods.
+node_groups = {
+  general = {
+    instance_types = ["m6i.2xlarge"] # 8 vCPU, 32 GiB
+    capacity_type  = "ON_DEMAND"
+    min_size       = 10
+    max_size       = 24
+    desired_size   = 10
+    disk_size_gb   = 100
+    max_pods       = 110
+    labels         = { workload = "apps" }
+  }
+}
+
+# Fill in the real IAM role ARNs before applying, for example:
+#   "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_DevOpsAdmin_xxxx"
+platform_admin_role_arns = []
+developer_role_arns      = []
+jenkins_agent_role_arns  = []
+
+app_namespaces = [
+  "dev",
+  "qa-eu", "qa-uae", "qa-ksa", "qa-leb", "qa-egy",
+  "uat-eu", "uat-uae", "uat-ksa", "uat-leb", "uat-egy", "uat-italy",
+]
