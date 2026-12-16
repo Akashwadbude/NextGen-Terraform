@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/03-platform/outputs.tf
+# Purpose: Certificate and External Secrets role, needed by the Helm charts in the next step.
+# =============================================================================
+
 output "certificate_arn" {
   description = "ACM certificate for ALB Ingresses (alb.ingress.kubernetes.io/certificate-arn)."
   value       = module.acm.certificate_arn

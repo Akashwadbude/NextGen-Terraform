@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/02-eks/outputs.tf
+# Purpose: Cluster outputs read by 03-platform and 04-data, plus the kubectl setup command.
+# =============================================================================
+
 output "cluster_name" {
   description = "EKS cluster name."
   value       = module.eks.cluster_name

@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/platform-addons/outputs.tf
+# Purpose: IRSA role ARNs of the platform add-ons.
+# =============================================================================
+
 output "lb_controller_role_arn" {
   description = "IRSA role of the AWS Load Balancer Controller."
   value       = module.irsa_lb_controller.arn

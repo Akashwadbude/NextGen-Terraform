@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/02-eks/providers.tf
+# Purpose: AWS provider for this stack. default_tags stamps the standard NextGen tags on every resource.
+# =============================================================================
+
 provider "aws" {
   region = var.region
 

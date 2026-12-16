@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/acm/variables.tf
+# Purpose: Inputs of the acm module: certificate names and the optional Route 53 zone.
+# =============================================================================
+
 variable "domain_name" {
   description = "Main name on the certificate, e.g. *.tt.cloud."
   type        = string

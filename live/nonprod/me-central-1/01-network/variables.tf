@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/01-network/variables.tf
+# Purpose: Network inputs for this stack; values are in terraform.tfvars.
+# =============================================================================
+
 variable "vpc_cidr" {
   description = "VPC CIDR."
   type        = string

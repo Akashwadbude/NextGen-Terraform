@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : modules/acm/main.tf
+# Purpose: ACM module: the TLS certificate the ALBs use to serve HTTPS for the BU hostnames.
+# =============================================================================
+
+# Request the public TLS certificate (free, auto-renewed by ACM) using DNS validation.
 resource "aws_acm_certificate" "this" {
   domain_name               = var.domain_name
   subject_alternative_names = var.subject_alternative_names
@@ -7,10 +13,11 @@ resource "aws_acm_certificate" "this" {
   tags = merge(var.tags, { Name = var.domain_name })
 
   lifecycle {
-    create_before_destroy = true
+    create_before_destroy = true # new cert is issued before the old one is removed
   }
 }
 
+# The DNS records ACM asks for to prove we own the domain.
 locals {
   validation_records = {
     for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => {
@@ -21,6 +28,7 @@ locals {
   }
 }
 
+# Create the validation records automatically, only when the zone is in Route 53.
 resource "aws_route53_record" "validation" {
   for_each = var.route53_zone_id == null ? {} : local.validation_records
 
@@ -32,6 +40,7 @@ resource "aws_route53_record" "validation" {
   allow_overwrite = true
 }
 
+# Wait until ACM confirms the certificate is issued (only with Route 53).
 resource "aws_acm_certificate_validation" "this" {
   count = var.route53_zone_id == null ? 0 : 1
 

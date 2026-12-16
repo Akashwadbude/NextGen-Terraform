@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/acm/versions.tf
+# Purpose: Provider requirements for the acm module.
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
   required_providers {

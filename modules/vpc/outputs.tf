@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/vpc/outputs.tf
+# Purpose: Values other stacks need from the network: VPC ID and subnet IDs.
+# =============================================================================
+
 output "vpc_id" {
   description = "VPC ID."
   value       = aws_vpc.this.id

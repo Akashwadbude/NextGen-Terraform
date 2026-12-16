@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/rds/variables.tf
+# Purpose: Inputs of the rds module: engine, size, network, backup and protection settings.
+# =============================================================================
+
 variable "identifier" {
   description = "DB instance identifier, e.g. nextgen-nonprod-mec1-rds-qa."
   type        = string

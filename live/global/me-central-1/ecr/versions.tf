@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/global/me-central-1/ecr/versions.tf
+# Purpose: Terraform/provider versions and the remote-state key of the global ECR stack.
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
 

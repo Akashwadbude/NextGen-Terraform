@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/02-eks/terraform.tfvars
+# Purpose: Values for 02-eks: Kubernetes version, node sizing, cluster access and namespaces.
+#          Edit the values marked below before the first apply.
+# =============================================================================
+
 environment  = "nonprod"
 region       = "me-central-1"
 region_code  = "mec1"

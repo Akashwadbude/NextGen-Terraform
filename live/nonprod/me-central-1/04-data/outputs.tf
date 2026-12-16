@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/outputs.tf
+# Purpose: Database endpoints, password secret ARNs and EFS IDs for the application config.
+# =============================================================================
+
 output "rds_endpoints" {
   description = "Database host per environment."
   value       = { for k, m in module.rds : k => m.endpoint }

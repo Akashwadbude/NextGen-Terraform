@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/platform-addons/versions.tf
+# Purpose: Provider requirements for the platform-addons module (AWS + Helm).
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
   required_providers {

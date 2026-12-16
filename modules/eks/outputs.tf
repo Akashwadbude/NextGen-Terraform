@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/eks/outputs.tf
+# Purpose: Values other stacks need from the cluster: endpoint, CA, OIDC, security group.
+# =============================================================================
+
 output "cluster_name" {
   description = "EKS cluster name."
   value       = aws_eks_cluster.this.name

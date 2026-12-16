@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/data.tf
+# Purpose: Reads the outputs of 01-network and 02-eks from remote state.
+# =============================================================================
+
+# Outputs of 01-network (VPC and subnet IDs), read from the S3 state bucket.
 data "terraform_remote_state" "network" {
   backend = "s3"
   config = {
@@ -7,6 +13,7 @@ data "terraform_remote_state" "network" {
   }
 }
 
+# Outputs of 02-eks (cluster name, endpoint, OIDC, security group).
 data "terraform_remote_state" "eks" {
   backend = "s3"
   config = {
@@ -16,6 +23,7 @@ data "terraform_remote_state" "eks" {
   }
 }
 
+# Short names for the outputs above.
 locals {
   network = data.terraform_remote_state.network.outputs
   eks     = data.terraform_remote_state.eks.outputs

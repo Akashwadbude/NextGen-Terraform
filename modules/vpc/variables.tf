@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/vpc/variables.tf
+# Purpose: Inputs of the vpc module: CIDRs, Availability Zones, NAT and endpoint options.
+# =============================================================================
+
 variable "name" {
   description = "Name prefix for every network resource, e.g. nextgen-nonprod-mec1."
   type        = string

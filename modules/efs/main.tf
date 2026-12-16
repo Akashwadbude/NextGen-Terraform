@@ -1,16 +1,25 @@
+# =============================================================================
+# File   : modules/efs/main.tf
+# Purpose: EFS module: shared, encrypted file storage that pods mount over NFS.
+#          Used by com.tetsh.fileservice instead of the local disk it used on the server.
+# =============================================================================
+
+# The encrypted EFS file system. Elastic throughput scales with use; files untouched
+# for 30 days move to the cheaper Infrequent Access class.
 resource "aws_efs_file_system" "this" {
   creation_token   = var.name
   encrypted        = true
   performance_mode = "generalPurpose"
-  throughput_mode  = "elastic"
+  throughput_mode  = "elastic" # throughput scales with use, pay per use
 
   lifecycle_policy {
-    transition_to_ia = "AFTER_30_DAYS"
+    transition_to_ia = "AFTER_30_DAYS" # cold files move to the cheaper storage class
   }
 
   tags = merge(var.tags, { Name = var.name })
 }
 
+# Daily automatic backups through AWS Backup.
 resource "aws_efs_backup_policy" "this" {
   file_system_id = aws_efs_file_system.this.id
   backup_policy {
@@ -18,6 +27,7 @@ resource "aws_efs_backup_policy" "this" {
   }
 }
 
+# Firewall for the EFS mount targets.
 resource "aws_security_group" "this" {
   name        = "${var.name}-sg"
   description = "NFS access to ${var.name}"
@@ -25,6 +35,7 @@ resource "aws_security_group" "this" {
   tags        = merge(var.tags, { Name = "${var.name}-sg" })
 }
 
+# Only the listed security groups (the EKS nodes) may mount over NFS (port 2049).
 resource "aws_vpc_security_group_ingress_rule" "nfs" {
   count = length(var.allowed_security_group_ids)
 
@@ -36,6 +47,7 @@ resource "aws_vpc_security_group_ingress_rule" "nfs" {
   ip_protocol                  = "tcp"
 }
 
+# One mount target per AZ, so pods in any AZ can mount the file system locally.
 resource "aws_efs_mount_target" "this" {
   count = length(var.subnet_ids)
 
@@ -44,6 +56,8 @@ resource "aws_efs_mount_target" "this" {
   security_groups = [aws_security_group.this.id]
 }
 
+# One access point per namespace: each BU sees only its own folder
+# (/fileservice/<namespace>) and writes as a fixed POSIX user.
 resource "aws_efs_access_point" "this" {
   for_each = var.access_points
 
@@ -59,7 +73,7 @@ resource "aws_efs_access_point" "this" {
     creation_info {
       owner_uid   = each.value.uid
       owner_gid   = each.value.gid
-      permissions = "0750"
+      permissions = "0750" # owner rwx, group rx, others nothing
     }
   }
 

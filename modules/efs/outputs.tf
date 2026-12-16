@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/efs/outputs.tf
+# Purpose: File system and access point IDs for the EFS CSI StorageClass / PersistentVolumes.
+# =============================================================================
+
 output "file_system_id" {
   description = "EFS file system ID, for the EFS CSI StorageClass."
   value       = aws_efs_file_system.this.id

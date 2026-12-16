@@ -1,3 +1,10 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/01-network/main.tf
+# Purpose: Stack 01-network: the nonprod VPC in me-central-1 (apply first).
+# =============================================================================
+
+# Build the VPC with modules/vpc. CIDRs and AZs come from terraform.tfvars.
+# Subnets are tagged for the cluster name so the ALB controller can find them.
 module "vpc" {
   source = "../../../../modules/vpc"
 

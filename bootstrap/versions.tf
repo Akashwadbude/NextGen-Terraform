@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : bootstrap/versions.tf
+# Purpose: Terraform and AWS provider versions for the bootstrap stack.
+#          Bootstrap keeps its state locally because it creates the remote-state bucket itself.
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
 

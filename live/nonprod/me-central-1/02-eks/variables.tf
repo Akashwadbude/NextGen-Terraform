@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/02-eks/variables.tf
+# Purpose: EKS inputs for this stack; values are in terraform.tfvars.
+# =============================================================================
+
 variable "state_bucket" {
   description = "S3 bucket holding Terraform state (same as backend.hcl)."
   type        = string

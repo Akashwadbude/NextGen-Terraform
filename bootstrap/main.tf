@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : bootstrap/main.tf
+# Purpose: Creates the S3 bucket that stores Terraform state for every other stack.
+#          Run once per AWS account, before any stack under live/.
+# =============================================================================
+
 variable "company" {
   description = "Company short name."
   type        = string
@@ -14,6 +20,7 @@ variable "region_code" {
   type        = string
 }
 
+# AWS provider with the standard NextGen tags on everything it creates.
 provider "aws" {
   region = var.region
 
@@ -27,6 +34,7 @@ provider "aws" {
   }
 }
 
+# Account ID, used to make the bucket name globally unique.
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -34,6 +42,7 @@ locals {
   bucket_name = "${var.company}-tfstate-${data.aws_caller_identity.current.account_id}-${var.region_code}"
 }
 
+# The state bucket. prevent_destroy stops Terraform from ever deleting it by mistake.
 resource "aws_s3_bucket" "state" {
   bucket = local.bucket_name
 
@@ -42,6 +51,7 @@ resource "aws_s3_bucket" "state" {
   }
 }
 
+# Versioning: every state change is kept, so a broken state file can be rolled back.
 resource "aws_s3_bucket_versioning" "state" {
   bucket = aws_s3_bucket.state.id
   versioning_configuration {
@@ -49,16 +59,18 @@ resource "aws_s3_bucket_versioning" "state" {
   }
 }
 
+# Encrypt state at rest with KMS (state can contain sensitive values).
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   bucket = aws_s3_bucket.state.id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "aws:kms"
     }
-    bucket_key_enabled = true
+    bucket_key_enabled = true # fewer KMS calls -> lower cost
   }
 }
 
+# Block every form of public access.
 resource "aws_s3_bucket_public_access_block" "state" {
   bucket                  = aws_s3_bucket.state.id
   block_public_acls       = true
@@ -67,13 +79,15 @@ resource "aws_s3_bucket_public_access_block" "state" {
   restrict_public_buckets = true
 }
 
+# Disable ACLs: access is controlled only by IAM and the bucket policy.
 resource "aws_s3_bucket_ownership_controls" "state" {
   bucket = aws_s3_bucket.state.id
   rule {
-    object_ownership = "BucketOwnerEnforced"
+    object_ownership = "BucketOwnerEnforced" # ACLs disabled
   }
 }
 
+# Delete old state versions after 90 days to keep the bucket tidy.
 resource "aws_s3_bucket_lifecycle_configuration" "state" {
   bucket = aws_s3_bucket.state.id
   rule {
@@ -86,6 +100,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
   }
 }
 
+# Bucket policy: refuse any request that is not over HTTPS.
 data "aws_iam_policy_document" "tls_only" {
   statement {
     sid     = "DenyInsecureTransport"
@@ -107,6 +122,7 @@ data "aws_iam_policy_document" "tls_only" {
   }
 }
 
+# Attach the HTTPS-only policy to the bucket.
 resource "aws_s3_bucket_policy" "state" {
   bucket = aws_s3_bucket.state.id
   policy = data.aws_iam_policy_document.tls_only.json
@@ -114,6 +130,7 @@ resource "aws_s3_bucket_policy" "state" {
   depends_on = [aws_s3_bucket_public_access_block.state]
 }
 
+# Name to copy into live/*/backend.hcl after the first apply.
 output "state_bucket_name" {
   description = "Put this name in live/*/backend.hcl."
   value       = aws_s3_bucket.state.bucket

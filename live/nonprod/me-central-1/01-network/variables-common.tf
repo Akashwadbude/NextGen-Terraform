@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/01-network/variables-common.tf
+# Purpose: Common inputs (company, environment, Region) shared by every stack, and the
+#          naming prefix and tags built from them.
+# =============================================================================
+
 # Naming and tagging inputs shared by every stack.
 # Resource names follow <company>-<environment>-<region_code>-<component>,
 # for example nextgen-nonprod-mec1-eks. See README.md.

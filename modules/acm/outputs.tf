@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/acm/outputs.tf
+# Purpose: Certificate ARN and the DNS records that prove domain ownership.
+# =============================================================================
+
 output "certificate_arn" {
   description = "Certificate ARN, for the ALB Ingress annotation alb.ingress.kubernetes.io/certificate-arn."
   value       = aws_acm_certificate.this.arn

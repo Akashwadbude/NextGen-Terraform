@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/irsa-role/variables.tf
+# Purpose: Inputs of the irsa-role module: which service accounts may use the role, and its permissions.
+# =============================================================================
+
 variable "name" {
   description = "IAM role name, e.g. nextgen-nonprod-mec1-irsa-external-secrets."
   type        = string

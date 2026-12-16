@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/global/me-central-1/ecr/terraform.tfvars
+# Purpose: Values for the global ECR stack: one repository per application module.
+#          Edit the values marked below before the first apply.
+# =============================================================================
+
 environment = "global"
 region      = "me-central-1"
 region_code = "mec1"

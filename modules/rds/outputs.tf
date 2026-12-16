@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/rds/outputs.tf
+# Purpose: Database endpoint, port and the Secrets Manager ARN of the master password.
+# =============================================================================
+
 output "endpoint" {
   description = "Host name to connect to."
   value       = aws_db_instance.this.address

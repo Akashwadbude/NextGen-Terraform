@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/terraform.tfvars
+# Purpose: Values for 04-data: database engine and one RDS instance size per environment.
+#          Edit the values marked below before the first apply.
+# =============================================================================
+
 environment  = "nonprod"
 region       = "me-central-1"
 region_code  = "mec1"

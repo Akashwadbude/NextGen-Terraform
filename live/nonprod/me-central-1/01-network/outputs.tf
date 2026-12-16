@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/01-network/outputs.tf
+# Purpose: Network outputs read by 02-eks, 03-platform and 04-data via terraform_remote_state.
+# =============================================================================
+
 output "vpc_id" {
   description = "VPC ID."
   value       = module.vpc.vpc_id

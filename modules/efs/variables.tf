@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/efs/variables.tf
+# Purpose: Inputs of the efs module: network, allowed clients and access points.
+# =============================================================================
+
 variable "name" {
   description = "File system name, e.g. nextgen-nonprod-mec1-efs."
   type        = string

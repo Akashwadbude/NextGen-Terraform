@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/global/me-central-1/ecr/main.tf
+# Purpose: Stack: global ECR. Creates the 25 image repositories shared by every environment,
+#          so one image built per release tag is promoted dev -> QA -> UAT (-> prod later).
+# =============================================================================
+
 # One repository per application module, shared by every environment:
 # the same image built once is promoted from dev to QA to UAT (and later prod).
 variable "repositories" {
@@ -11,6 +17,7 @@ variable "pull_account_ids" {
   default     = []
 }
 
+# Create the repositories with modules/ecr, named nextgen/<module>.
 module "ecr" {
   source = "../../../../modules/ecr"
 

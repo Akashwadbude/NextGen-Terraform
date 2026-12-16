@@ -1,6 +1,12 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/main.tf
+# Purpose: Stack 04-data: databases (one RDS per environment) and EFS file storage.
+# =============================================================================
+
 # ---------------------------------------------------------------- RDS: one instance per environment
-# Each BU gets its own database or schema inside its environment's instance
-# (created by the application's migration job, not by Terraform).
+# One RDS instance per environment (dev, qa, uat), in the isolated database subnets.
+# Only the EKS cluster security group can connect. Each BU gets its own database or
+# schema inside its environment's instance, created by the app's migration job.
 module "rds" {
   source   = "../../../../modules/rds"
   for_each = var.databases
@@ -24,6 +30,7 @@ module "rds" {
 }
 
 # ---------------------------------------------------------------- EFS for fileservice
+# EFS for com.tetsh.fileservice, with one access point (folder) per namespace.
 module "efs" {
   source = "../../../../modules/efs"
 

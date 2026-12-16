@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/versions.tf
+# Purpose: Terraform/provider versions and the remote-state key of stack 04-data.
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
 

@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/platform-addons/variables.tf
+# Purpose: Inputs of the platform-addons module: cluster details and pinned chart versions.
+# =============================================================================
+
 variable "name" {
   description = "Name prefix, e.g. nextgen-nonprod-mec1."
   type        = string

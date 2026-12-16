@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/eks/variables.tf
+# Purpose: Inputs of the eks module: version, network, node groups, add-on versions, access.
+# =============================================================================
+
 variable "name" {
   description = "Name prefix, e.g. nextgen-nonprod-mec1. The cluster is named <name>-eks."
   type        = string

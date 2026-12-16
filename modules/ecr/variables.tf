@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/ecr/variables.tf
+# Purpose: Inputs of the ecr module: repository names, retention and cross-account pull.
+# =============================================================================
+
 variable "repository_prefix" {
   description = "Prefix for every repository, e.g. nextgen. Repositories are named <prefix>/<module>."
   type        = string

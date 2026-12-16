@@ -1,3 +1,9 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/03-platform/terraform.tfvars
+# Purpose: Values for 03-platform: add-on chart versions and the TLS certificate.
+#          Edit the values marked below before the first apply.
+# =============================================================================
+
 environment  = "nonprod"
 region       = "me-central-1"
 region_code  = "mec1"

@@ -1,3 +1,11 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/03-platform/main.tf
+# Purpose: Stack 03-platform: cluster add-ons (ALB controller, autoscaler, External Secrets,
+#          metrics-server) and the TLS certificate for *.tt.cloud.
+# =============================================================================
+
+# Install the cluster add-ons with modules/platform-addons. External Secrets may read
+# only secrets under nextgen/nonprod/.
 module "platform_addons" {
   source = "../../../../modules/platform-addons"
 
@@ -12,7 +20,7 @@ module "platform_addons" {
   tags                         = local.tags
 }
 
-# TLS certificate for the BU hostnames served by the ALBs.
+# TLS certificate for the BU hostnames served by the ALBs (e.g. test-uae-be.tt.cloud).
 module "acm" {
   source = "../../../../modules/acm"
 

@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : live/nonprod/me-central-1/04-data/variables.tf
+# Purpose: Data inputs for this stack; values are in terraform.tfvars.
+# =============================================================================
+
 variable "state_bucket" {
   description = "S3 bucket holding Terraform state."
   type        = string

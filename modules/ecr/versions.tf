@@ -1,3 +1,8 @@
+# =============================================================================
+# File   : modules/ecr/versions.tf
+# Purpose: Provider requirements for the ecr module.
+# =============================================================================
+
 terraform {
   required_version = ">= 1.10"
   required_providers {
