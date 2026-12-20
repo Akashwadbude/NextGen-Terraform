@@ -4,10 +4,14 @@
 #          Edit the values marked below before the first apply.
 # =============================================================================
 
-environment  = "nonprod"
-region       = "me-central-1"
-region_code  = "mec1"
+environment = "nonprod"
+region      = "me-central-1"
+region_code = "mec1"
+
 state_bucket = "nextgen-tfstate-123456789012-mec1" # same as ../backend.hcl
+
+# Role Terraform assumes (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
 
 # Confirm the newest version in standard support before the first apply:
 #   aws eks describe-cluster-versions --region me-central-1

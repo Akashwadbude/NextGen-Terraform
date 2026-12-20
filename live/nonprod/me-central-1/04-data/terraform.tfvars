@@ -4,10 +4,14 @@
 #          Edit the values marked below before the first apply.
 # =============================================================================
 
-environment  = "nonprod"
-region       = "me-central-1"
-region_code  = "mec1"
+environment = "nonprod"
+region      = "me-central-1"
+region_code = "mec1"
+
 state_bucket = "nextgen-tfstate-123456789012-mec1"
+
+# Role Terraform assumes (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
 
 # ASSUMPTION: PostgreSQL. Replace with the engine the application uses today,
 # e.g. db_engine = "sqlserver-se", db_engine_version = "16.00", db_port = 1433,

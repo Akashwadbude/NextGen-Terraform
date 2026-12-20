@@ -21,6 +21,10 @@ region = "me-central-1"
 # -> variable "region_code" (variables-common.tf)
 region_code = "mec1"
 
+# -> variable "terraform_role_arn" (variables-common.tf) -> providers.tf assume_role
+#    The role Terraform runs as (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
+
 # -> variable "repositories" (main.tf)
 #    -> module "ecr" { repositories = var.repositories }
 #    -> modules/ecr/variables.tf  variable "repositories"

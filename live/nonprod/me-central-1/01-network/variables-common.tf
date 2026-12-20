@@ -52,6 +52,16 @@ variable "extra_tags" {
   default     = {}
 }
 
+# Role Terraform assumes for this stack (created by /bootstrap, iam.tf).
+# Value: terraform.tfvars. null = use the caller's own credentials (no assume).
+# Used by: providers.tf (assume_role), data.tf (terraform_remote_state), and in
+# 02-eks it also gets cluster-admin so 03-platform can install the Helm charts.
+variable "terraform_role_arn" {
+  description = "IAM role Terraform assumes (nextgen-terraform). null to use the caller's credentials."
+  type        = string
+  default     = null
+}
+
 locals {
   name = "${var.company}-${var.environment}-${var.region_code}"
 

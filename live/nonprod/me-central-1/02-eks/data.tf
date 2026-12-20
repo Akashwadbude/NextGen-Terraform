@@ -9,11 +9,15 @@ data "aws_caller_identity" "current" {}
 # Outputs of 01-network (VPC and subnet IDs), read from the S3 state bucket.
 data "terraform_remote_state" "network" {
   backend = "s3"
-  config = {
-    bucket = var.state_bucket
-    key    = "nonprod/me-central-1/01-network/terraform.tfstate"
-    region = var.region
-  }
+  # assume_role: read the other stack's state as the nextgen-terraform role (when set).
+  config = merge(
+    {
+      bucket = var.state_bucket
+      key    = "nonprod/me-central-1/01-network/terraform.tfstate"
+      region = var.region
+    },
+    var.terraform_role_arn == null ? {} : { assume_role = { role_arn = var.terraform_role_arn } },
+  )
 }
 
 # Short names for the outputs above.
