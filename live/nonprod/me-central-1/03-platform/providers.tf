@@ -7,6 +7,15 @@
 provider "aws" {
   region = var.region
 
+  # Run as the nextgen-terraform role (from /bootstrap) when terraform_role_arn is set.
+  dynamic "assume_role" {
+    for_each = var.terraform_role_arn == null ? [] : [var.terraform_role_arn]
+    content {
+      role_arn     = assume_role.value
+      session_name = "terraform"
+    }
+  }
+
   default_tags {
     tags = local.tags
   }
@@ -22,7 +31,11 @@ provider "helm" {
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", local.eks.cluster_name, "--region", var.region]
+      # Same role as the aws provider, so Helm gets the role's cluster-admin access entry.
+      args = concat(
+        ["eks", "get-token", "--cluster-name", local.eks.cluster_name, "--region", var.region],
+        var.terraform_role_arn == null ? [] : ["--role-arn", var.terraform_role_arn],
+      )
     }
   }
 }

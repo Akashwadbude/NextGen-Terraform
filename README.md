@@ -75,6 +75,8 @@ Later stacks read earlier ones through `terraform_remote_state`.
 Fill in these values. Every one is marked in the `terraform.tfvars` files.
 
 1. **AWS account ID** in `live/*/me-central-1/backend.hcl` and in `state_bucket` in each tfvars (placeholder `123456789012`).
+   The same account ID is in the `nextgen-terraform` role ARN: `assume_role` in `backend.hcl` and `terraform_role_arn` in each tfvars.
+   In `bootstrap/terraform.tfvars`, set `terraform_runner_arns` to the Jenkins agent role and the DevOps SSO role.
 2. **VPC CIDR** `10.20.0.0/16` in `01-network`: confirm it does not overlap other VPCs, the VPN or on-premises ranges.
 3. **Access** in `02-eks`:
    - `platform_admin_role_arns`: at least one role. Terraform refuses to plan without it, because the cluster creator gets no automatic admin.
@@ -85,9 +87,26 @@ Fill in these values. Every one is marked in the `terraform.tfvars` files.
 6. **Certificate** in `03-platform`: `*.tt.cloud`. Set `route53_zone_id` if the zone is in Route 53. If it isn't, add the validation records from the `certificate_validation_records` output to DNS.
 7. **Instance types**: m6i.2xlarge nodes and db.t4g / db.m7g databases. Confirm they are offered in me-central-1 for your account.
 
+## Who Terraform runs as
+
+No access keys are stored anywhere. Terraform always runs as one IAM role per account,
+`nextgen-terraform`, created by `bootstrap/iam.tf`:
+
+| Identity | Where it comes from | What it does |
+|---|---|---|
+| Jenkins agent role | the agent's EC2 instance profile (or pod role) | only assumes `nextgen-terraform` |
+| DevOps SSO role | `aws sso login` on a laptop | runs `bootstrap`, and may assume `nextgen-terraform` |
+| `nextgen-terraform` | `bootstrap/iam.tf` | creates everything under `live/`: PowerUserAccess plus IAM limited to `nextgen-*` roles and policies and the EKS OIDC provider; cluster admin in EKS |
+
+Every stack assumes it in three places: `providers.tf` (the AWS provider, and the Helm
+provider's token in 03-platform), `backend.hcl` (state) and `data.tf` (other stacks' state).
+Its ARN goes in `terraform_role_arn` in each stack's `terraform.tfvars`.
+
+`bootstrap` itself runs with the admin's own SSO credentials, because it creates the role.
+
 ## Apply order
 
-Requirements: Terraform >= 1.10, AWS CLI v2, credentials for the nonprod account.
+Requirements: Terraform >= 1.10, AWS CLI v2, SSO credentials for the nonprod account (bootstrap), then the `nextgen-terraform` role for every stack.
 
 ```bash
 cd bootstrap
@@ -124,7 +143,7 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 
 - **Linux nodes only.** All 25 modules are .NET 8, Java, Python or a front end, and all run in Linux containers.
 - **Private API endpoint.** The Kubernetes API is reachable only from inside the VPC and the CIDRs in `api_allowed_cidrs`.
-- **No static AWS keys.** Pods use IRSA roles; Jenkins assumes a role that can push to `nextgen/*` repositories and deploy only into the 12 application namespaces.
+- **No static AWS keys.** Terraform runs as the `nextgen-terraform` role, assumed by the Jenkins agent role. Pods use IRSA roles. The application pipeline assumes a separate deployer role that can push to `nextgen/*` repositories and deploy only into the 12 application namespaces.
 - **Prefix delegation.** The VPC CNI hands out IP prefixes, so 110 pods fit per node; private subnets are /19 to leave room.
 - **Cluster Autoscaler owns node count.** Terraform ignores `desired_size` after the first apply.
 - **Single NAT gateway** in nonprod to save cost; set `single_nat_gateway = false` for pre-prod and prod.

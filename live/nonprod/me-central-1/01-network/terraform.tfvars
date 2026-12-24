@@ -8,6 +8,9 @@ environment = "nonprod"
 region      = "me-central-1"
 region_code = "mec1"
 
+# Role Terraform assumes (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
+
 # Check with the network team that 10.20.0.0/16 is free (no overlap with
 # other VPCs, VPN or on-premises ranges) before applying.
 vpc_cidr = "10.20.0.0/16"

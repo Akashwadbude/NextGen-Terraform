@@ -1,6 +1,8 @@
 // Terraform pipeline for NextGen infrastructure.
 // Plan runs on every change; apply needs a manual approval and only runs from main.
 pipeline {
+  // The agent runs with its own IAM role (no access keys). Each stack then assumes
+  // nextgen-terraform (created by /bootstrap): see terraform_role_arn and backend.hcl.
   agent { label 'terraform' }
 
   options {

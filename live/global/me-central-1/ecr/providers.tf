@@ -13,6 +13,15 @@
 provider "aws" {
   region = var.region # me-central-1 (UAE)
 
+  # Run as the nextgen-terraform role (from /bootstrap) when terraform_role_arn is set.
+  dynamic "assume_role" {
+    for_each = var.terraform_role_arn == null ? [] : [var.terraform_role_arn]
+    content {
+      role_arn     = assume_role.value
+      session_name = "terraform"
+    }
+  }
+
   # default_tags: stamped automatically on EVERY resource this stack creates,
   # including the 25 repositories made inside modules/ecr.
   default_tags {
