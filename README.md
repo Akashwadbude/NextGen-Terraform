@@ -1,8 +1,16 @@
 # NextGen-Terraform
 
-Infrastructure as code for the NextGen (tetsh) platform on AWS: one Amazon EKS cluster
-that hosts the **Dev, QA and UAT** environments (phase 1), plus the network, container
-registry, databases, shared storage and platform add-ons it needs.
+Infrastructure as code for the NextGen (tetsh) platform on AWS: two nonprod Amazon EKS
+clusters that host the **Dev, QA and UAT** environments (phase 1), plus the network,
+container registry, databases, shared storage and platform add-ons they need.
+
+| Cluster | Region | Namespaces |
+| --- | --- | --- |
+| `nextgen-nonprod-mec1-eks` | me-central-1 (UAE) | `dev`, `qa-uae`, `qa-ksa`, `qa-leb`, `qa-egy`, `uat-uae`, `uat-ksa`, `uat-leb`, `uat-egy` |
+| `nextgen-nonprod-eus1-eks` | eu-south-1 (Milan) | `qa-eu`, `uat-eu`, `uat-italy` |
+
+The EU BUs test in Milan so that European test data stays in the EU, and so testers in
+Europe reach a nearby cluster. Both clusters are built from the same modules.
 
 Pre-prod and prod (Italy and UAE) are phase 2. They will reuse the same modules from
 new folders under `live/preprod/` and `live/prod/`.
@@ -11,16 +19,15 @@ new folders under `live/preprod/` and `live/prod/`.
 
 | Stack | Creates |
 | --- | --- |
-| `bootstrap` | S3 bucket for Terraform state (versioned, encrypted, TLS-only, S3-native locking) |
-| `live/global/me-central-1/ecr` | 25 ECR repositories, one per application module, shared by all environments |
+| `bootstrap` | S3 bucket for Terraform state (versioned, encrypted, TLS-only, S3-native locking), once per Region; the `nextgen-terraform` IAM role, once per account |
+| `live/global/me-central-1/ecr` | 25 ECR repositories, one per application module, shared by all environments, replicated to eu-south-1 |
 | `live/nonprod/me-central-1/01-network` | VPC, 3 public / 3 private / 3 database subnets, NAT gateway, flow logs, VPC endpoints |
-| `live/nonprod/me-central-1/02-eks` | EKS cluster (private API, KMS-encrypted secrets), Linux managed node group (10 to 24 x m6i.2xlarge), core add-ons, access entries, Jenkins deployer role |
+| `live/nonprod/me-central-1/02-eks` | EKS cluster (private API, KMS-encrypted secrets), Linux managed node group (8 to 18 x m6i.2xlarge), core add-ons, access entries, Jenkins deployer role |
 | `live/nonprod/me-central-1/03-platform` | AWS Load Balancer Controller, Cluster Autoscaler, External Secrets Operator, metrics-server, ACM certificate |
 | `live/nonprod/me-central-1/04-data` | RDS per environment (dev, qa, uat), EFS with one access point per namespace for fileservice |
+| `live/nonprod/eu-south-1/01-network` … `04-data` | The same four stacks in Milan: VPC `10.21.0.0/16`, node group 3 to 8 x m6i.2xlarge, RDS qa and uat (no dev) |
 
-The 12 application namespaces (`dev`, `qa-eu`, `qa-uae`, `qa-ksa`, `qa-leb`, `qa-egy`,
-`uat-eu`, `uat-uae`, `uat-ksa`, `uat-leb`, `uat-egy`, `uat-italy`) are created by the Helm
-step that comes next, not by Terraform.
+The 12 application namespaces are created by the Helm step that comes next, not by Terraform.
 
 ## Naming convention
 
@@ -60,8 +67,11 @@ modules/                        reusable building blocks, no provider config
   vpc/  eks/  irsa-role/  ecr/  rds/  efs/  acm/  platform-addons/
 live/
   global/me-central-1/ecr/      shared ECR
-  nonprod/me-central-1/
-    backend.hcl                 state bucket settings for this env
+  nonprod/me-central-1/          UAE nonprod cluster
+    backend.hcl                 state bucket settings for this env and Region
+    01-network/  02-eks/  03-platform/  04-data/
+  nonprod/eu-south-1/           EU nonprod cluster (same stacks, own state bucket)
+    backend.hcl
     01-network/  02-eks/  03-platform/  04-data/
 Jenkinsfile                     fmt, validate, tflint, plan, approval, apply
 Makefile                        same steps for a laptop
@@ -132,6 +142,23 @@ After `02-eks`, connect kubectl with:
 aws eks update-kubeconfig --name nextgen-nonprod-mec1-eks --region me-central-1
 ```
 
+### The EU nonprod cluster (eu-south-1)
+
+eu-south-1 (Milan) is an opt-in Region: enable it for the account first (AWS console,
+Account, AWS Regions). Then create its state bucket with a second bootstrap workspace,
+so the UAE bootstrap state is kept:
+
+```bash
+cd bootstrap
+terraform workspace new eus1
+terraform apply -var-file=eus1.tfvars
+```
+
+Then apply `live/nonprod/eu-south-1/01-network` to `04-data` in the same order as above.
+Confirm that m6i.2xlarge, db.t4g.large and db.m7g.large are offered in eu-south-1.
+In this cluster's Helm values, images come from the replica registry:
+`<account>.dkr.ecr.eu-south-1.amazonaws.com/nextgen/<module>`.
+
 Commit the `.terraform.lock.hcl` file that `terraform init` creates in each stack, after
 adding hashes for every platform your team uses:
 
@@ -143,7 +170,7 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 
 - **Linux nodes only.** All 25 modules are .NET 8, Java, Python or a front end, and all run in Linux containers.
 - **Private API endpoint.** The Kubernetes API is reachable only from inside the VPC and the CIDRs in `api_allowed_cidrs`.
-- **No static AWS keys.** Terraform runs as the `nextgen-terraform` role, assumed by the Jenkins agent role. Pods use IRSA roles. The application pipeline assumes a separate deployer role that can push to `nextgen/*` repositories and deploy only into the 12 application namespaces.
+- **No static AWS keys.** Terraform runs as the `nextgen-terraform` role, assumed by the Jenkins agent role. Pods use IRSA roles. The application pipeline assumes a separate deployer role that can push to `nextgen/*` repositories and deploy only into each cluster's application namespaces.
 - **Prefix delegation.** The VPC CNI hands out IP prefixes, so 110 pods fit per node; private subnets are /19 to leave room.
 - **Cluster Autoscaler owns node count.** Terraform ignores `desired_size` after the first apply.
 - **Single NAT gateway** in nonprod to save cost; set `single_nat_gateway = false` for pre-prod and prod.

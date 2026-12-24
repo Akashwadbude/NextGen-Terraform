@@ -11,6 +11,7 @@
 #   repositories = [...]     ->  var.repositories        ->  repositories       = ...
 #   (default "nextgen")      ->  var.company             ->  repository_prefix  = ...
 #   (default [])             ->  var.pull_account_ids    ->  pull_account_ids   = ...
+#   ["eu-south-1"]           ->  var.replication_regions ->  replication_regions = ...
 #   environment, project...  ->  local.tags              ->  tags               = ...
 #                                                            untagged_expiry_days = 7   (module default)
 #                                                            max_tagged_images    = 100 (module default)
@@ -37,6 +38,14 @@ variable "pull_account_ids" {
   default     = []
 }
 
+# Value: ["eu-south-1"] in terraform.tfvars.
+# Sent to: module "ecr" below -> modules/ecr variable "replication_regions".
+variable "replication_regions" {
+  description = "Regions that get a copy of every nextgen/* image, e.g. eu-south-1 for the Italy clusters."
+  type        = list(string)
+  default     = []
+}
+
 # -----------------------------------------------------------------------------
 # Call the module.
 #   LEFT of "="  : an input slot declared in modules/ecr/variables.tf
@@ -58,6 +67,10 @@ module "ecr" {
 
   # var.pull_account_ids = [] (default) -> no cross-account pull policy is created
   pull_account_ids = var.pull_account_ids
+
+  # var.replication_regions = ["eu-south-1"] (terraform.tfvars)
+  # -> modules/ecr copies every image to Milan for the EU nonprod cluster
+  replication_regions = var.replication_regions
 
   # local.tags from variables-common.tf -> added to each repository's own tags
   tags = local.tags

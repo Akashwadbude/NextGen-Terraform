@@ -65,3 +65,8 @@ repositories = [
 # pull_account_ids is not set here, so it keeps its default [] (see main.tf):
 # no cross-account access. For a separate prod account in phase 2, add e.g.:
 #   pull_account_ids = ["999999999999"]
+
+# -> variable "replication_regions" (main.tf) -> modules/ecr aws_ecr_replication_configuration
+#    Every nextgen/* image is copied to Milan, so the EU nonprod cluster
+#    (live/nonprod/eu-south-1) pulls from <account>.dkr.ecr.eu-south-1.amazonaws.com.
+replication_regions = ["eu-south-1"]

@@ -69,8 +69,8 @@ resource "aws_iam_role_policy" "jenkins" {
 # ---------------------------------------------------------------- cluster access
 # Who gets into the cluster, and with what rights:
 #   platform admins -> cluster admin everywhere
-#   developers      -> read-only, only in the 12 application namespaces
-#   Jenkins         -> edit (deploy), only in the 12 application namespaces
+#   developers      -> read-only, only in this cluster's app_namespaces
+#   Jenkins         -> edit (deploy), only in this cluster's app_namespaces
 locals {
   eks_policy = "arn:aws:eks::aws:cluster-access-policy"
 
