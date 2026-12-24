@@ -18,12 +18,17 @@ pipeline {
       'live/nonprod/me-central-1/02-eks',
       'live/nonprod/me-central-1/03-platform',
       'live/nonprod/me-central-1/04-data',
+      'live/nonprod/eu-south-1/01-network',
+      'live/nonprod/eu-south-1/02-eks',
+      'live/nonprod/eu-south-1/03-platform',
+      'live/nonprod/eu-south-1/04-data',
     ], description: 'Stack to plan or apply')
     choice(name: 'ACTION', choices: ['plan', 'apply'], description: 'apply asks for approval first')
   }
 
   environment {
-    AWS_REGION       = 'me-central-1'
+    // Region from the stack path: live/<env>/<region>/<stack>
+    AWS_REGION       = "${params.STACK.split('/')[2]}"
     TF_IN_AUTOMATION = 'true'
     TF_INPUT         = '0'
   }

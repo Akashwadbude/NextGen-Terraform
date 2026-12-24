@@ -11,6 +11,7 @@
 #   aws_ecr_repository.this         x 25   (one per name in var.repositories)
 #   aws_ecr_lifecycle_policy.this   x 25   (one per repository)
 #   aws_ecr_repository_policy.this  x 0    (only when var.pull_account_ids is not empty)
+#   aws_ecr_replication_configuration.this x 1 (only when var.replication_regions is not empty)
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -140,4 +141,42 @@ resource "aws_ecr_repository_policy" "this" {
 
   # [0] = the single copy created by count = 1 above
   policy = data.aws_iam_policy_document.cross_account_pull[0].json
+}
+
+# -----------------------------------------------------------------------------
+# 4. OPTIONAL: copy every image to other Regions (on today: eu-south-1).
+#    var.replication_regions <- stack var.replication_regions <- terraform.tfvars
+#
+# ECR copies each push under "<prefix>/" to the same repository name in each
+# destination Region, e.g. nextgen/com.tetsh.payer in eu-south-1, and creates the
+# replica repository on first push.
+#
+# NOTE: this is ONE setting per registry (account + Region). If anything else
+# in this account already manages ECR replication, merge the rules there instead.
+# Replica repositories don't copy immutable tags or lifecycle rules; add an ECR
+# repository creation template in the destination Region for that.
+# -----------------------------------------------------------------------------
+data "aws_caller_identity" "current" {}
+
+resource "aws_ecr_replication_configuration" "this" {
+  count = length(var.replication_regions) > 0 ? 1 : 0
+
+  replication_configuration {
+    rule {
+      # One destination per Region in the list, in this same account.
+      dynamic "destination" {
+        for_each = var.replication_regions
+        content {
+          region      = destination.value
+          registry_id = data.aws_caller_identity.current.account_id
+        }
+      }
+
+      # Only our repositories: names starting with "nextgen/".
+      repository_filter {
+        filter      = "${var.repository_prefix}/"
+        filter_type = "PREFIX_MATCH"
+      }
+    }
+  }
 }
