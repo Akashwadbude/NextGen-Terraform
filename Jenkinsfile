@@ -18,10 +18,12 @@ pipeline {
       'live/nonprod/me-central-1/02-eks',
       'live/nonprod/me-central-1/03-platform',
       'live/nonprod/me-central-1/04-data',
+      'live/nonprod/me-central-1/05-observability',
       'live/nonprod/eu-south-1/01-network',
       'live/nonprod/eu-south-1/02-eks',
       'live/nonprod/eu-south-1/03-platform',
       'live/nonprod/eu-south-1/04-data',
+      'live/nonprod/eu-south-1/05-observability',
     ], description: 'Stack to plan or apply')
     choice(name: 'ACTION', choices: ['plan', 'apply'], description: 'apply asks for approval first')
   }
@@ -36,6 +38,13 @@ pipeline {
   stages {
     stage('Format') {
       steps { sh 'terraform fmt -check -recursive' }
+    }
+
+    // 05-observability zips the incident-assistant Lambda: build it before plan.
+    // Needs python3 and pip on the agent.
+    stage('Build Lambda') {
+      when { expression { params.STACK.endsWith('05-observability') } }
+      steps { sh 'modules/incident-assistant/lambda/build.sh' }
     }
 
     stage('Init') {

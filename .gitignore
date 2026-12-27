@@ -3,6 +3,10 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+
+# Lambda package (built by modules/incident-assistant/lambda/build.sh) and its zip
+modules/incident-assistant/lambda/build/
+**/.build/
 tfplan
 crash.log
 crash.*.log

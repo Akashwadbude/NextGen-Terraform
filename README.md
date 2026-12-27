@@ -25,6 +25,7 @@ new folders under `live/preprod/` and `live/prod/`.
 | `live/nonprod/me-central-1/02-eks` | EKS cluster (private API, KMS-encrypted secrets), Linux managed node group (8 to 18 x m6i.2xlarge), core add-ons, access entries, Jenkins deployer role |
 | `live/nonprod/me-central-1/03-platform` | AWS Load Balancer Controller, Cluster Autoscaler, External Secrets Operator, metrics-server, ACM certificate |
 | `live/nonprod/me-central-1/04-data` | RDS per environment (dev, qa, uat), EFS with one access point per namespace for fileservice |
+| `live/nonprod/<region>/05-observability` | Prometheus, Alertmanager and Grafana (kube-prometheus-stack, gp3 volumes, internal ALB for Grafana); the EKS incident assistant: SNS topic, Lambda in the VPC, read-only EKS access, Bedrock and SES email |
 | `live/nonprod/eu-south-1/01-network` … `04-data` | The same four stacks in Milan: VPC `10.21.0.0/16`, node group 3 to 8 x m6i.2xlarge, RDS qa and uat (no dev) |
 
 The 12 application namespaces are created by the Helm step that comes next, not by Terraform.
@@ -65,14 +66,15 @@ Every resource also carries these tags: `Company=NextGen`, `Environment`, `Proje
 bootstrap/                      state bucket (local state, run once)
 modules/                        reusable building blocks, no provider config
   vpc/  eks/  irsa-role/  ecr/  rds/  efs/  acm/  platform-addons/
+  monitoring/  incident-assistant/ (incl. lambda/ code and build.sh)
 live/
   global/me-central-1/ecr/      shared ECR
   nonprod/me-central-1/          UAE nonprod cluster
     backend.hcl                 state bucket settings for this env and Region
-    01-network/  02-eks/  03-platform/  04-data/
+    01-network/  02-eks/  03-platform/  04-data/  05-observability/
   nonprod/eu-south-1/           EU nonprod cluster (same stacks, own state bucket)
     backend.hcl
-    01-network/  02-eks/  03-platform/  04-data/
+    01-network/  02-eks/  03-platform/  04-data/  05-observability/
 Jenkinsfile                     fmt, validate, tflint, plan, approval, apply
 Makefile                        same steps for a laptop
 ```
@@ -135,6 +137,7 @@ Then run the same `make plan` / `make apply` for each stack in order:
 2. `live/nonprod/me-central-1/02-eks`
 3. `live/nonprod/me-central-1/03-platform` (run from a machine that can reach the private API endpoint, for example the VPN or Jenkins)
 4. `live/nonprod/me-central-1/04-data`
+5. `live/nonprod/me-central-1/05-observability` (build the Lambda first: see [Monitoring and the incident assistant](#monitoring-and-the-incident-assistant-05-observability))
 
 After `02-eks`, connect kubectl with:
 
@@ -154,7 +157,7 @@ terraform workspace new eus1
 terraform apply -var-file=eus1.tfvars
 ```
 
-Then apply `live/nonprod/eu-south-1/01-network` to `04-data` in the same order as above.
+Then apply `live/nonprod/eu-south-1/01-network` to `05-observability` in the same order as above.
 Confirm that m6i.2xlarge, db.t4g.large and db.m7g.large are offered in eu-south-1.
 In this cluster's Helm values, images come from the replica registry:
 `<account>.dkr.ecr.eu-south-1.amazonaws.com/nextgen/<module>`.
@@ -165,6 +168,33 @@ adding hashes for every platform your team uses:
 ```bash
 terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
 ```
+
+## Monitoring and the incident assistant (05-observability)
+
+```
+Prometheus rule fires (KubePodCrashLooping, KubePodNotReady, KubeContainerWaiting,
+KubeDeploymentReplicasMismatch, KubeJobFailed) in an app namespace
+  -> Alertmanager: groups by pod, at most one message per pod every 4 hours
+  -> SNS topic <name>-pod-alerts (Alertmanager signs with its IRSA role, no keys)
+  -> Lambda <name>-incident-assistant, in the private subnets
+       reads pod status, events, last 80 log lines (and the logs before the last
+       restart) through a read-only EKS access entry (no Secrets)
+       redacts passwords, tokens, keys and email addresses
+       asks Claude on Amazon Bedrock for likely causes and fixes
+  -> SES email to the team: the analysis, then the raw facts it was based on
+```
+
+If Bedrock fails or declines, the email still goes out with the raw facts.
+Lambda concurrency is capped at 5 so an alert storm can't run up the Bedrock bill.
+
+Before the first apply of this stack:
+
+1. Build the Lambda package: `modules/incident-assistant/lambda/build.sh` (Jenkins does this in the "Build Lambda" stage).
+2. In the Bedrock console, enable access to the models in `terraform.tfvars` and confirm they can be called from `bedrock_region`. Claude Opus 5.6 needs the account's data retention set to 30 days.
+3. For the EU cluster, use an EU-only inference profile if one is offered, so EU logs stay in the EU.
+4. Set `alert_sender_email` and `alert_recipient_emails`. SES emails the sender a verification link on the first apply; while SES is in sandbox mode, verify each recipient too.
+
+Grafana admin password: `terraform output -raw grafana_admin_password_command` prints the command that reads it.
 
 ## Design decisions
 

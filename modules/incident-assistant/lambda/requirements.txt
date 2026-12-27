@@ -1,0 +1,2 @@
+# Bundled into the Lambda zip by build.sh. boto3 is already in the Python runtime.
+anthropic[bedrock]==2.25.0
