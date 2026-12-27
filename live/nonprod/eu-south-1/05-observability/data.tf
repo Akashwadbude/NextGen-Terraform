@@ -44,10 +44,3 @@ data "terraform_remote_state" "platform" {
     var.terraform_role_arn == null ? {} : { assume_role = { role_arn = var.terraform_role_arn } },
   )
 }
-
-# Short names for the outputs above.
-locals {
-  network  = data.terraform_remote_state.network.outputs
-  eks      = data.terraform_remote_state.eks.outputs
-  platform = data.terraform_remote_state.platform.outputs
-}

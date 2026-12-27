@@ -34,22 +34,6 @@ variable "create_terraform_role" {
   default     = true
 }
 
-locals {
-  terraform_role_name = "${var.company}-terraform" # nextgen-terraform
-  account_id          = data.aws_caller_identity.current.account_id
-}
-
-# Trust policy: only the listed principals may assume the role.
-data "aws_iam_policy_document" "terraform_assume" {
-  statement {
-    actions = ["sts:AssumeRole", "sts:TagSession"]
-    principals {
-      type        = "AWS"
-      identifiers = var.terraform_runner_arns
-    }
-  }
-}
-
 # The role itself. 2-hour sessions: creating EKS and RDS can take 20+ minutes each.
 resource "aws_iam_role" "terraform" {
   count = var.create_terraform_role ? 1 : 0
@@ -67,52 +51,6 @@ resource "aws_iam_role_policy_attachment" "terraform_power_user" {
 
   role       = aws_iam_role.terraform[0].name
   policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
-}
-
-# The IAM part, kept narrow: the stacks only create roles and policies named
-# nextgen-* (cluster, node, flow-log, IRSA and Jenkins roles) and the EKS OIDC provider.
-# Hardening for prod: also require a permissions boundary on the roles it creates,
-# so this role can't create a role with more rights than it has.
-data "aws_iam_policy_document" "terraform_iam" {
-  statement {
-    sid       = "ReadIam"
-    actions   = ["iam:Get*", "iam:List*"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid = "ManageNextgenRolesAndPolicies"
-    actions = [
-      "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssumeRolePolicy",
-      "iam:TagRole", "iam:UntagRole", "iam:PassRole",
-      "iam:PutRolePolicy", "iam:DeleteRolePolicy",
-      "iam:AttachRolePolicy", "iam:DetachRolePolicy",
-      "iam:CreatePolicy", "iam:DeletePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicyVersion",
-      "iam:TagPolicy", "iam:UntagPolicy",
-    ]
-    resources = [
-      "arn:aws:iam::${local.account_id}:role/${var.company}-*",
-      "arn:aws:iam::${local.account_id}:policy/${var.company}-*",
-    ]
-  }
-
-  statement {
-    sid = "ManageEksOidcProvider"
-    actions = [
-      "iam:CreateOpenIDConnectProvider", "iam:DeleteOpenIDConnectProvider",
-      "iam:UpdateOpenIDConnectProviderThumbprint",
-      "iam:TagOpenIDConnectProvider", "iam:UntagOpenIDConnectProvider",
-      "iam:AddClientIDToOpenIDConnectProvider", "iam:RemoveClientIDFromOpenIDConnectProvider",
-    ]
-    resources = ["arn:aws:iam::${local.account_id}:oidc-provider/*"]
-  }
-
-  # EKS, RDS, ELB and Auto Scaling create their AWS service-linked roles on first use.
-  statement {
-    sid       = "ServiceLinkedRoles"
-    actions   = ["iam:CreateServiceLinkedRole"]
-    resources = ["*"]
-  }
 }
 
 resource "aws_iam_role_policy" "terraform_iam" {

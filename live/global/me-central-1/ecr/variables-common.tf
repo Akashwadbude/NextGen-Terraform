@@ -1,7 +1,8 @@
 # =============================================================================
 # File   : live/global/me-central-1/ecr/variables-common.tf
-# Purpose: Common inputs shared by every stack (company, environment, Region), and
-#          the naming prefix and tags built from them. Same file in every stack.
+# Purpose: Common inputs shared by every stack (company, environment, Region).
+#          Same file in every stack. The naming prefix and tags built from them
+#          are in locals.tf.
 #
 # HOW A VARIABLE GETS ITS VALUE (Terraform checks in this order, last wins):
 #   1. "default" written in the variable block below
@@ -28,7 +29,7 @@ variable "company" {
   default     = "nextgen"
 }
 
-# Used by: local.tags below (the Environment tag). Value "global" from terraform.tfvars.
+# Used by: local.tags (locals.tf) (the Environment tag). Value "global" from terraform.tfvars.
 variable "environment" {
   description = "Environment tier: nonprod, preprod, prod or global."
   type        = string
@@ -46,7 +47,7 @@ variable "region" {
   type        = string
 }
 
-# Used by: local.name below. Value "mec1" from terraform.tfvars.
+# Used by: local.name (locals.tf). Value "mec1" from terraform.tfvars.
 variable "region_code" {
   description = "Short Region code used in names: mec1 = me-central-1, eus1 = eu-south-1."
   type        = string
@@ -81,22 +82,4 @@ variable "terraform_role_arn" {
   description = "IAM role Terraform assumes (nextgen-terraform). null to use the caller's credentials."
   type        = string
   default     = null
-}
-
-locals {
-  # Naming prefix "nextgen-global-mec1". Shared file, so it exists here too, but the
-  # ECR stack does not use it: repositories are named "nextgen/<module>" instead.
-  name = "${var.company}-${var.environment}-${var.region_code}"
-
-  # Tags for every resource. Used by:
-  #   providers.tf -> default_tags { tags = local.tags }
-  #   main.tf      -> module "ecr" { tags = local.tags }
-  tags = merge({
-    Company     = "NextGen"
-    Environment = var.environment # "global"
-    Project     = var.project     # "tetsh-platform"
-    Owner       = var.owner       # "devops"
-    ManagedBy   = "terraform"
-    Repository  = "NextGen-Terraform"
-  }, var.extra_tags)
 }

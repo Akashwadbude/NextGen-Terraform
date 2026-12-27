@@ -5,15 +5,6 @@
 #          gateways, route tables, flow logs and private VPC endpoints for AWS services.
 # =============================================================================
 
-# Current Region, used to build the VPC endpoint service names.
-data "aws_region" "current" {}
-
-# How many AZs we use, and 1 NAT gateway (cheap) or one per AZ (highly available).
-locals {
-  az_count  = length(var.azs)
-  nat_count = var.single_nat_gateway ? 1 : local.az_count
-}
-
 # The VPC itself. DNS hostnames must be on for EKS and private endpoints.
 resource "aws_vpc" "this" {
   cidr_block           = var.cidr_block
@@ -172,30 +163,6 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
   tags              = var.tags
 }
 
-# Trust policy: only the VPC Flow Logs service may use the flow-log role.
-data "aws_iam_policy_document" "flow_logs_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["vpc-flow-logs.amazonaws.com"]
-    }
-  }
-}
-
-# Permissions: write flow logs into the log group above and nothing else.
-data "aws_iam_policy_document" "flow_logs" {
-  statement {
-    actions = [
-      "logs:CreateLogStream",
-      "logs:PutLogEvents",
-      "logs:DescribeLogGroups",
-      "logs:DescribeLogStreams",
-    ]
-    resources = var.enable_flow_logs ? ["${aws_cloudwatch_log_group.flow_logs[0].arn}:*"] : ["*"]
-  }
-}
-
 # IAM role the Flow Logs service assumes to write to CloudWatch.
 resource "aws_iam_role" "flow_logs" {
   count              = var.enable_flow_logs ? 1 : 0
@@ -257,10 +224,6 @@ resource "aws_vpc_security_group_ingress_rule" "endpoints_https" {
   from_port         = 443
   to_port           = 443
   ip_protocol       = "tcp"
-}
-
-locals {
-  interface_endpoints = var.enable_vpc_endpoints ? toset(["ecr.api", "ecr.dkr", "sts", "logs", "secretsmanager"]) : toset([])
 }
 
 # Interface endpoints so nodes reach ECR (image pulls), STS (IRSA), CloudWatch Logs

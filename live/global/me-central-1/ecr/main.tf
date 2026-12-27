@@ -72,7 +72,7 @@ module "ecr" {
   # -> modules/ecr copies every image to Milan for the EU nonprod cluster
   replication_regions = var.replication_regions
 
-  # local.tags from variables-common.tf -> added to each repository's own tags
+  # local.tags from locals.tf -> added to each repository's own tags
   tags = local.tags
 
   # Not passed, so the module defaults apply (see modules/ecr/variables.tf):

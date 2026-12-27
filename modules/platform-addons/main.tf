@@ -8,17 +8,6 @@
 #          Each service that calls AWS gets its own least-privilege IRSA role.
 # =============================================================================
 
-# Region, account and partition, used in Helm values and IAM ARNs below.
-data "aws_region" "current" {}
-data "aws_caller_identity" "current" {}
-data "aws_partition" "current" {}
-
-locals {
-  region     = data.aws_region.current.region
-  account_id = data.aws_caller_identity.current.account_id
-  partition  = data.aws_partition.current.partition
-}
-
 # ================================================================ AWS Load Balancer Controller
 # IAM role for the AWS Load Balancer Controller, using the official policy file from
 # kubernetes-sigs/aws-load-balancer-controller (docs/install/iam_policy.json).
@@ -66,40 +55,6 @@ resource "helm_release" "aws_load_balancer_controller" {
 }
 
 # ================================================================ Cluster Autoscaler
-# Cluster Autoscaler permissions: read all Auto Scaling groups, but change capacity
-# only on groups tagged as owned by this cluster.
-data "aws_iam_policy_document" "cluster_autoscaler" {
-  statement {
-    sid = "Describe"
-    actions = [
-      "autoscaling:DescribeAutoScalingGroups",
-      "autoscaling:DescribeAutoScalingInstances",
-      "autoscaling:DescribeLaunchConfigurations",
-      "autoscaling:DescribeScalingActivities",
-      "autoscaling:DescribeTags",
-      "ec2:DescribeImages",
-      "ec2:DescribeInstanceTypes",
-      "ec2:DescribeLaunchTemplateVersions",
-      "ec2:GetInstanceTypesFromInstanceRequirements",
-      "eks:DescribeNodegroup",
-    ]
-    resources = ["*"]
-  }
-
-  statement {
-    sid = "ScaleOwnNodeGroupsOnly"
-    actions = [
-      "autoscaling:SetDesiredCapacity",
-      "autoscaling:TerminateInstanceInAutoScalingGroup",
-    ]
-    resources = ["*"]
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/k8s.io/cluster-autoscaler/${var.cluster_name}"
-      values   = ["owned"]
-    }
-  }
-}
 
 # IAM role for Cluster Autoscaler.
 module "irsa_cluster_autoscaler" {
@@ -154,26 +109,6 @@ resource "helm_release" "cluster_autoscaler" {
 }
 
 # ================================================================ External Secrets Operator
-# External Secrets permissions: read only secrets under the environment's prefix
-# (e.g. nextgen/nonprod/*), nothing else in Secrets Manager.
-data "aws_iam_policy_document" "external_secrets" {
-  statement {
-    sid = "ReadNextGenSecrets"
-    actions = [
-      "secretsmanager:GetSecretValue",
-      "secretsmanager:DescribeSecret",
-      "secretsmanager:ListSecretVersionIds",
-      "secretsmanager:GetResourcePolicy",
-    ]
-    resources = ["arn:${local.partition}:secretsmanager:${local.region}:${local.account_id}:secret:${var.secrets_manager_prefix}*"]
-  }
-
-  statement {
-    sid       = "ListSecrets"
-    actions   = ["secretsmanager:ListSecrets", "secretsmanager:BatchGetSecretValue"]
-    resources = ["*"]
-  }
-}
 
 # IAM role for External Secrets Operator.
 module "irsa_external_secrets" {

@@ -5,36 +5,6 @@
 #          so pods get AWS permissions without any access keys.
 # =============================================================================
 
-# Issuer URL without https://, as IAM condition keys expect it.
-locals {
-  issuer = replace(var.oidc_issuer_url, "https://", "")
-}
-
-# Trust policy: only tokens from this cluster, for exactly these service accounts,
-# may assume the role (sub = system:serviceaccount:<namespace>:<name>).
-data "aws_iam_policy_document" "assume" {
-  statement {
-    actions = ["sts:AssumeRoleWithWebIdentity"]
-
-    principals {
-      type        = "Federated"
-      identifiers = [var.oidc_provider_arn]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "${local.issuer}:aud"
-      values   = ["sts.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "${local.issuer}:sub"
-      values   = [for sa in var.service_accounts : "system:serviceaccount:${sa}"]
-    }
-  }
-}
-
 # The IAM role itself.
 resource "aws_iam_role" "this" {
   name               = var.name
