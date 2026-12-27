@@ -4,10 +4,14 @@
 #          Edit the values marked below before the first apply.
 # =============================================================================
 
-environment  = "nonprod"
-region       = "me-central-1"
-region_code  = "mec1"
+environment = "nonprod"
+region      = "me-central-1"
+region_code = "mec1"
+
 state_bucket = "nextgen-tfstate-123456789012-mec1" # same as ../backend.hcl
+
+# Role Terraform assumes (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
 
 # Confirm the newest version in standard support before the first apply:
 #   aws eks describe-cluster-versions --region me-central-1
@@ -17,14 +21,14 @@ kubernetes_version = "1.35"
 endpoint_public_access = false
 api_allowed_cidrs      = [] # e.g. ["10.0.0.0/16"]
 
-# Phase 1 sizing: 12 namespaces x 25 modules = 300 pods.
+# Sizing: 9 namespaces x 25 modules = 225 pods (EU BUs run in eu-south-1). Planning figures.
 node_groups = {
   general = {
     instance_types = ["m6i.2xlarge"] # 8 vCPU, 32 GiB
     capacity_type  = "ON_DEMAND"
-    min_size       = 10
-    max_size       = 24
-    desired_size   = 10
+    min_size       = 8
+    max_size       = 18
+    desired_size   = 8
     disk_size_gb   = 100
     max_pods       = 110
     labels         = { workload = "apps" }
@@ -39,6 +43,6 @@ jenkins_agent_role_arns  = []
 
 app_namespaces = [
   "dev",
-  "qa-eu", "qa-uae", "qa-ksa", "qa-leb", "qa-egy",
-  "uat-eu", "uat-uae", "uat-ksa", "uat-leb", "uat-egy", "uat-italy",
+  "qa-uae", "qa-ksa", "qa-leb", "qa-egy",
+  "uat-uae", "uat-ksa", "uat-leb", "uat-egy",
 ]

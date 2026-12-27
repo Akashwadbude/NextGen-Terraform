@@ -1,0 +1,28 @@
+{
+  "cluster": "nextgen-nonprod-mec1-eks",
+  "status": "firing",
+  "alerts": [
+    {
+      "alertname": "KubePodCrashLooping",
+      "namespace": "qa-uae",
+      "pod": "payer-7d9f-abc",
+      "container": "payer",
+      "deployment": "",
+      "job_name": "",
+      "severity": "warning",
+      "startsAt": "2026-12-27 08:48:07 +0000 UTC",
+      "description": "Pod qa-uae/payer-7d9f-abc (payer) is in waiting state (reason:  CrashLoopBackOff ). Second line with a back slash"
+    },
+    {
+      "alertname": "KubeDeploymentReplicasMismatch",
+      "namespace": "uat-ksa",
+      "pod": "",
+      "container": "",
+      "deployment": "fileservice",
+      "job_name": "",
+      "severity": "warning",
+      "startsAt": "2026-12-27 08:48:07 +0000 UTC",
+      "description": "Deployment uat-ksa/fileservice has not matched the expected number of replicas for longer than 15 minutes."
+    }
+  ]
+}

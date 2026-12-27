@@ -21,6 +21,10 @@ region = "me-central-1"
 # -> variable "region_code" (variables-common.tf)
 region_code = "mec1"
 
+# -> variable "terraform_role_arn" (variables-common.tf) -> providers.tf assume_role
+#    The role Terraform runs as (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
+
 # -> variable "repositories" (main.tf)
 #    -> module "ecr" { repositories = var.repositories }
 #    -> modules/ecr/variables.tf  variable "repositories"
@@ -61,3 +65,8 @@ repositories = [
 # pull_account_ids is not set here, so it keeps its default [] (see main.tf):
 # no cross-account access. For a separate prod account in phase 2, add e.g.:
 #   pull_account_ids = ["999999999999"]
+
+# -> variable "replication_regions" (main.tf) -> modules/ecr aws_ecr_replication_configuration
+#    Every nextgen/* image is copied to Milan, so the EU nonprod cluster
+#    (live/nonprod/eu-south-1) pulls from <account>.dkr.ecr.eu-south-1.amazonaws.com.
+replication_regions = ["eu-south-1"]

@@ -4,10 +4,14 @@
 #          Edit the values marked below before the first apply.
 # =============================================================================
 
-environment  = "nonprod"
-region       = "me-central-1"
-region_code  = "mec1"
+environment = "nonprod"
+region      = "me-central-1"
+region_code = "mec1"
+
 state_bucket = "nextgen-tfstate-123456789012-mec1"
+
+# Role Terraform assumes (output terraform_role_arn of /bootstrap).
+terraform_role_arn = "arn:aws:iam::123456789012:role/nextgen-terraform"
 
 # Latest chart versions at the time of writing. Upgrade deliberately.
 chart_versions = {

@@ -69,8 +69,8 @@ resource "aws_iam_role_policy" "jenkins" {
 # ---------------------------------------------------------------- cluster access
 # Who gets into the cluster, and with what rights:
 #   platform admins -> cluster admin everywhere
-#   developers      -> read-only, only in the 12 application namespaces
-#   Jenkins         -> edit (deploy), only in the 12 application namespaces
+#   developers      -> read-only, only in this cluster's app_namespaces
+#   Jenkins         -> edit (deploy), only in this cluster's app_namespaces
 locals {
   eks_policy = "arn:aws:eks::aws:cluster-access-policy"
 
@@ -101,6 +101,18 @@ locals {
       namespaces        = var.app_namespaces
     }
   } : {}
+
+  # Terraform's own role gets cluster admin, so 03-platform can install the Helm
+  # charts (the cluster creator gets no automatic access). Don't also list this
+  # role in platform_admin_role_arns: one principal can have only one access entry.
+  terraform_entries = var.terraform_role_arn == null ? {} : {
+    terraform = {
+      principal_arn     = var.terraform_role_arn
+      policy_arn        = "${local.eks_policy}/AmazonEKSClusterAdminPolicy"
+      access_scope_type = "cluster"
+      namespaces        = []
+    }
+  }
 }
 
 # ---------------------------------------------------------------- EKS
@@ -117,7 +129,7 @@ module "eks" {
   api_allowed_cidrs      = var.api_allowed_cidrs
   node_groups            = var.node_groups
   addon_versions         = var.addon_versions
-  access_entries         = merge(local.admin_entries, local.developer_entries, local.jenkins_entries)
+  access_entries         = merge(local.admin_entries, local.developer_entries, local.jenkins_entries, local.terraform_entries)
   log_retention_days     = 30
   tags                   = local.tags
 }

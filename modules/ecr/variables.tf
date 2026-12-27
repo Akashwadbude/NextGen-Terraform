@@ -13,6 +13,7 @@
 #   repositories           var.repositories                                  25 names from tfvars
 #   pull_account_ids       var.pull_account_ids                              []
 #   tags                   local.tags                                        NextGen tags
+#   replication_regions    var.replication_regions                           ["eu-south-1"]
 #   untagged_expiry_days   (not passed -> default below)                     7
 #   max_tagged_images      (not passed -> default below)                     100
 #
@@ -59,4 +60,13 @@ variable "tags" {
   description = "Extra tags."
   type        = map(string)
   default     = {}
+}
+
+# OPTIONAL (default []). Used in main.tf: aws_ecr_replication_configuration.
+# Regions that get a copy of every nextgen/* image, e.g. ["eu-south-1"] so the
+# Italy clusters pull locally instead of across Regions.
+variable "replication_regions" {
+  description = "Other Regions in this account that receive a copy of every image pushed under the prefix."
+  type        = list(string)
+  default     = []
 }
