@@ -4,7 +4,7 @@
 #
 # WHERE THE VALUES COME FROM:
 #   var.region  -> declared in variables-common.tf, value "me-central-1" from terraform.tfvars
-#   local.tags  -> built in variables-common.tf (locals block)
+#   local.tags  -> built in locals.tf
 #
 # NOTE: the module (modules/ecr) has NO provider block of its own. It silently
 #       uses this provider, so the repositories are created in var.region.

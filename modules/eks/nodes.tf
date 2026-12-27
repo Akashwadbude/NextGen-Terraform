@@ -6,16 +6,6 @@
 # =============================================================================
 
 # ---------------------------------------------------------------- node role
-# Trust policy: only EC2 instances may assume the node role.
-data "aws_iam_policy_document" "node_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["ec2.amazonaws.com"]
-    }
-  }
-}
 
 # IAM role every worker node runs with.
 resource "aws_iam_role" "node" {

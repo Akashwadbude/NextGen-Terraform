@@ -79,6 +79,17 @@ Jenkinsfile                     fmt, validate, tflint, plan, approval, apply
 Makefile                        same steps for a laptop
 ```
 
+Inside every stack and module folder, each kind of block has its own file:
+
+| File | Holds |
+| --- | --- |
+| `main.tf` (plus `nodes.tf`, `addons.tf`, `iam.tf` where a folder is large) | resources and module calls |
+| `data.tf` | every `data` block: lookups, IAM policy documents, other stacks' state |
+| `locals.tf` | every `locals` block: names, tags, computed values |
+| `variables.tf`, `variables-common.tf` | inputs |
+| `outputs.tf` | outputs |
+| `providers.tf`, `versions.tf` | provider settings, versions, state backend (stacks only) |
+
 Each stack has its own state file, so a mistake in one stack cannot damage another.
 Later stacks read earlier ones through `terraform_remote_state`.
 

@@ -5,15 +5,6 @@
 #          API firewall rules, the OIDC provider for IRSA, and who may access the cluster.
 # =============================================================================
 
-# AWS partition (aws, aws-cn, ...) used to build managed policy ARNs.
-data "aws_partition" "current" {}
-
-# The cluster is always named <prefix>-eks, e.g. nextgen-nonprod-mec1-eks.
-locals {
-  cluster_name = "${var.name}-eks"
-  partition    = data.aws_partition.current.partition
-}
-
 # ---------------------------------------------------------------- encryption
 # KMS key that encrypts Kubernetes Secrets at rest inside the control plane (etcd).
 resource "aws_kms_key" "eks" {
@@ -37,16 +28,6 @@ resource "aws_cloudwatch_log_group" "cluster" {
 }
 
 # ---------------------------------------------------------------- cluster role
-# Trust policy: only the EKS service may assume the cluster role.
-data "aws_iam_policy_document" "cluster_assume" {
-  statement {
-    actions = ["sts:AssumeRole", "sts:TagSession"]
-    principals {
-      type        = "Service"
-      identifiers = ["eks.amazonaws.com"]
-    }
-  }
-}
 
 # IAM role the EKS control plane uses to manage AWS resources (ENIs, security groups).
 resource "aws_iam_role" "cluster" {

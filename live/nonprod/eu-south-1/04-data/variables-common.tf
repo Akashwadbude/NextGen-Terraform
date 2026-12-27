@@ -1,7 +1,7 @@
 # =============================================================================
 # File   : live/nonprod/eu-south-1/04-data/variables-common.tf
-# Purpose: Common inputs (company, environment, Region) shared by every stack, and the
-#          naming prefix and tags built from them.
+# Purpose: Common inputs (company, environment, Region) shared by every stack. The
+#          naming prefix and tags built from them are in locals.tf.
 # =============================================================================
 
 # Naming and tagging inputs shared by every stack.
@@ -60,17 +60,4 @@ variable "terraform_role_arn" {
   description = "IAM role Terraform assumes (nextgen-terraform). null to use the caller's credentials."
   type        = string
   default     = null
-}
-
-locals {
-  name = "${var.company}-${var.environment}-${var.region_code}"
-
-  tags = merge({
-    Company     = "NextGen"
-    Environment = var.environment
-    Project     = var.project
-    Owner       = var.owner
-    ManagedBy   = "terraform"
-    Repository  = "NextGen-Terraform"
-  }, var.extra_tags)
 }

@@ -17,17 +17,6 @@ resource "aws_acm_certificate" "this" {
   }
 }
 
-# The DNS records ACM asks for to prove we own the domain.
-locals {
-  validation_records = {
-    for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => {
-      name  = o.resource_record_name
-      type  = o.resource_record_type
-      value = o.resource_record_value
-    }
-  }
-}
-
 # Create the validation records automatically, only when the zone is in Route 53.
 resource "aws_route53_record" "validation" {
   for_each = var.route53_zone_id == null ? {} : local.validation_records

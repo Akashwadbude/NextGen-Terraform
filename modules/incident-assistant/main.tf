@@ -12,17 +12,6 @@
 # Code: lambda/src/handler.py and lambda/src/eks.py. Package: lambda/build.sh.
 # =============================================================================
 
-data "aws_caller_identity" "current" {}
-data "aws_region" "current" {}
-data "aws_partition" "current" {}
-
-locals {
-  account   = data.aws_caller_identity.current.account_id
-  region    = data.aws_region.current.region
-  partition = data.aws_partition.current.partition
-  function  = "${var.name}-incident-assistant"
-}
-
 # -----------------------------------------------------------------------------
 # 1. SNS topic between Alertmanager and the Lambda. Encrypted with the AWS managed key.
 # -----------------------------------------------------------------------------
@@ -35,15 +24,6 @@ resource "aws_sns_topic" "alerts" {
 # -----------------------------------------------------------------------------
 # 2. IAM role of the Lambda.
 # -----------------------------------------------------------------------------
-data "aws_iam_policy_document" "assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-  }
-}
 
 resource "aws_iam_role" "lambda" {
   name               = local.function
@@ -55,29 +35,6 @@ resource "aws_iam_role" "lambda" {
 resource "aws_iam_role_policy_attachment" "vpc_access" {
   role       = aws_iam_role.lambda.name
   policy_arn = "arn:${local.partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
-}
-
-data "aws_iam_policy_document" "lambda" {
-  # Endpoint and CA of this one cluster. What it may read inside is set by the access entry.
-  statement {
-    actions   = ["eks:DescribeCluster"]
-    resources = ["arn:${local.partition}:eks:${local.region}:${local.account}:cluster/${var.cluster_name}"]
-  }
-
-  # Anthropic models only, directly or through an inference profile (cross-Region
-  # profiles route to models in other Regions, hence the * Region).
-  statement {
-    actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-    resources = [
-      "arn:${local.partition}:bedrock:*::foundation-model/anthropic.*",
-      "arn:${local.partition}:bedrock:*:${local.account}:inference-profile/*",
-    ]
-  }
-
-  statement {
-    actions   = ["ses:SendEmail"]
-    resources = ["arn:${local.partition}:ses:${local.region}:${local.account}:identity/*"]
-  }
 }
 
 resource "aws_iam_role_policy" "lambda" {
@@ -140,11 +97,6 @@ resource "aws_vpc_security_group_ingress_rule" "cluster_api_from_lambda" {
 # -----------------------------------------------------------------------------
 # 5. The function. Package built by lambda/build.sh into var.lambda_package_dir.
 # -----------------------------------------------------------------------------
-data "archive_file" "package" {
-  type        = "zip"
-  source_dir  = var.lambda_package_dir
-  output_path = "${path.root}/.build/${local.function}.zip"
-}
 
 resource "aws_cloudwatch_log_group" "lambda" {
   name              = "/aws/lambda/${local.function}"

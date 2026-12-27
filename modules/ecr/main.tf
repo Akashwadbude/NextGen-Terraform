@@ -112,28 +112,6 @@ resource "aws_ecr_lifecycle_policy" "this" {
 #   for_each = condition ? map : {}  -> one per item, or none
 # -----------------------------------------------------------------------------
 
-# Builds the policy JSON. Only exists when account IDs are given.
-data "aws_iam_policy_document" "cross_account_pull" {
-  count = length(var.pull_account_ids) > 0 ? 1 : 0 # var.pull_account_ids <- stack var.pull_account_ids
-
-  statement {
-    sid = "CrossAccountPull"
-
-    # Read-only actions: the other account can pull, but never push or delete.
-    actions = [
-      "ecr:BatchGetImage",
-      "ecr:GetDownloadUrlForLayer",
-      "ecr:BatchCheckLayerAvailability",
-    ]
-
-    principals {
-      type = "AWS"
-      # One ARN per account ID, e.g. "999999999999" -> "arn:aws:iam::999999999999:root"
-      identifiers = [for id in var.pull_account_ids : "arn:aws:iam::${id}:root"]
-    }
-  }
-}
-
 # Attaches that policy to every repository (or to none when the list is empty).
 resource "aws_ecr_repository_policy" "this" {
   for_each   = length(var.pull_account_ids) > 0 ? aws_ecr_repository.this : {}
@@ -156,7 +134,6 @@ resource "aws_ecr_repository_policy" "this" {
 # Replica repositories don't copy immutable tags or lifecycle rules; add an ECR
 # repository creation template in the destination Region for that.
 # -----------------------------------------------------------------------------
-data "aws_caller_identity" "current" {}
 
 resource "aws_ecr_replication_configuration" "this" {
   count = length(var.replication_regions) > 0 ? 1 : 0

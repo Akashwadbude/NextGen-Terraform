@@ -5,48 +5,6 @@
 # =============================================================================
 
 # ---------------------------------------------------------------- Jenkins deployer role
-# Trust policy: only the Jenkins agent roles listed in tfvars may assume the deployer role.
-data "aws_iam_policy_document" "jenkins_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "AWS"
-      identifiers = var.jenkins_agent_role_arns
-    }
-  }
-}
-
-# Deployer permissions: log in to ECR, push/pull only nextgen/* images, and look up
-# the cluster endpoint. What it may do INSIDE the cluster is set by the access entry below.
-data "aws_iam_policy_document" "jenkins" {
-  statement {
-    sid       = "EcrLogin"
-    actions   = ["ecr:GetAuthorizationToken"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid = "EcrPushPull"
-    actions = [
-      "ecr:BatchCheckLayerAvailability",
-      "ecr:BatchGetImage",
-      "ecr:CompleteLayerUpload",
-      "ecr:DescribeImages",
-      "ecr:DescribeRepositories",
-      "ecr:GetDownloadUrlForLayer",
-      "ecr:InitiateLayerUpload",
-      "ecr:PutImage",
-      "ecr:UploadLayerPart",
-    ]
-    resources = ["arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/${var.company}/*"]
-  }
-
-  statement {
-    sid       = "DescribeCluster"
-    actions   = ["eks:DescribeCluster"]
-    resources = [module.eks.cluster_arn]
-  }
-}
 
 # Jenkins deployer role (created only when Jenkins agent roles are given).
 resource "aws_iam_role" "jenkins" {
@@ -67,53 +25,6 @@ resource "aws_iam_role_policy" "jenkins" {
 }
 
 # ---------------------------------------------------------------- cluster access
-# Who gets into the cluster, and with what rights:
-#   platform admins -> cluster admin everywhere
-#   developers      -> read-only, only in this cluster's app_namespaces
-#   Jenkins         -> edit (deploy), only in this cluster's app_namespaces
-locals {
-  eks_policy = "arn:aws:eks::aws:cluster-access-policy"
-
-  admin_entries = {
-    for i, arn in var.platform_admin_role_arns : "platform-admin-${i}" => {
-      principal_arn     = arn
-      policy_arn        = "${local.eks_policy}/AmazonEKSClusterAdminPolicy"
-      access_scope_type = "cluster"
-      namespaces        = []
-    }
-  }
-
-  developer_entries = {
-    for i, arn in var.developer_role_arns : "developer-${i}" => {
-      principal_arn     = arn
-      policy_arn        = "${local.eks_policy}/AmazonEKSViewPolicy"
-      access_scope_type = "namespace"
-      namespaces        = var.app_namespaces
-    }
-  }
-
-  # Jenkins may deploy only into the application namespaces.
-  jenkins_entries = length(var.jenkins_agent_role_arns) > 0 ? {
-    jenkins-deployer = {
-      principal_arn     = aws_iam_role.jenkins[0].arn
-      policy_arn        = "${local.eks_policy}/AmazonEKSEditPolicy"
-      access_scope_type = "namespace"
-      namespaces        = var.app_namespaces
-    }
-  } : {}
-
-  # Terraform's own role gets cluster admin, so 03-platform can install the Helm
-  # charts (the cluster creator gets no automatic access). Don't also list this
-  # role in platform_admin_role_arns: one principal can have only one access entry.
-  terraform_entries = var.terraform_role_arn == null ? {} : {
-    terraform = {
-      principal_arn     = var.terraform_role_arn
-      policy_arn        = "${local.eks_policy}/AmazonEKSClusterAdminPolicy"
-      access_scope_type = "cluster"
-      namespaces        = []
-    }
-  }
-}
 
 # ---------------------------------------------------------------- EKS
 # The cluster, nodes and add-ons, built by modules/eks in the private subnets from 01-network.

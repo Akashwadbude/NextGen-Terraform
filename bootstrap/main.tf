@@ -34,14 +34,6 @@ provider "aws" {
   }
 }
 
-# Account ID, used to make the bucket name globally unique.
-data "aws_caller_identity" "current" {}
-
-locals {
-  # S3 names are global, so the account ID keeps them unique.
-  bucket_name = "${var.company}-tfstate-${data.aws_caller_identity.current.account_id}-${var.region_code}"
-}
-
 # The state bucket. prevent_destroy stops Terraform from ever deleting it by mistake.
 resource "aws_s3_bucket" "state" {
   bucket = local.bucket_name
@@ -96,28 +88,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
     filter {}
     noncurrent_version_expiration {
       noncurrent_days = 90
-    }
-  }
-}
-
-# Bucket policy: refuse any request that is not over HTTPS.
-data "aws_iam_policy_document" "tls_only" {
-  statement {
-    sid     = "DenyInsecureTransport"
-    effect  = "Deny"
-    actions = ["s3:*"]
-    resources = [
-      aws_s3_bucket.state.arn,
-      "${aws_s3_bucket.state.arn}/*",
-    ]
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-    condition {
-      test     = "Bool"
-      variable = "aws:SecureTransport"
-      values   = ["false"]
     }
   }
 }
